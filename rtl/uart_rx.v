@@ -1,11 +1,11 @@
 
+
 module uart_rx #(
     parameter CLKS_PER_BIT = 5208
 ) (
 
     input wire clk,
     input wire rst,
-
     input wire rx,
 
     output reg [7:0] rx_data,
@@ -26,7 +26,27 @@ reg [12:0] clk_count;
 reg [2:0] bit_count;
 reg [7:0] shift_reg;
 
+reg rx_sync1;
+reg rx_sync2;
 
+
+// RX SYNCHRONIZER
+always @(posedge clk) begin
+
+    if (rst) begin
+        rx_sync1 <= 1'b1;
+        rx_sync2 <= 1'b1;
+    end
+
+    else begin
+        rx_sync1 <= rx;
+        rx_sync2 <= rx_sync1;
+    end
+
+end
+
+
+// MAIN UART RX FSM
 always @(posedge clk) begin
 
     if (rst) begin
@@ -50,7 +70,7 @@ always @(posedge clk) begin
 
                 rx_done <= 0;
 
-                if (rx == 0) begin
+                if (rx_sync2 == 1'b0) begin
                     state <= START;
                     clk_count <= 0;
                     rx_busy <= 1;
@@ -69,7 +89,7 @@ always @(posedge clk) begin
                 else begin
                     clk_count <= 0;
 
-                    if (rx == 0) begin
+                    if (rx_sync2 == 0) begin
                         state <= DATA;
                         bit_count <= 0;
                     end
@@ -94,7 +114,7 @@ always @(posedge clk) begin
                 else begin
                     clk_count <= 0;
 
-                    shift_reg[bit_count] <= rx;
+                    shift_reg[bit_count] <= rx_sync2;
 
                     if (bit_count < 7) begin
                         bit_count <= bit_count + 1;
@@ -120,7 +140,7 @@ always @(posedge clk) begin
                 else begin
                     clk_count <= 0;
 
-                    if (rx == 1) begin
+                    if (rx_sync2 == 1) begin
                         rx_data <= shift_reg;
                         rx_done <= 1;
                     end
