@@ -11,6 +11,8 @@ module tb_uart_fifo_controller;
     wire fifo_empty;
 
     reg [7:0] received;
+    reg [7:0] received2;
+    reg [7:0] received3;
     integer i;
 
     // Complete UART FIFO Controller
@@ -46,54 +48,76 @@ module tb_uart_fifo_controller;
             #160;
         end
     endtask
-
-    initial begin
-
-        $dumpfile("simulation/tb_uart_fifo_controller.vcd");
-        $dumpvars(0, tb_uart_fifo_controller);
-
-        clk = 0;
-        rst = 1;
-        rx = 1;
-        received = 0;
-
-        #40;
-        rst = 0;
-
-        $display("================================");
-        $display("UART FIFO CONTROLLER TEST");
-        $display("================================");
-
-        // Send byte to UART RX
-        send_byte(8'h53);
-
-        // Wait for UART TX start bit
+    // Receive one UART byte from TX
+task receive_byte;
+    output [7:0] data;
+    integer j;
+    begin
         wait(tx == 0);
 
-        // Sample start bit at its center
+        // Wait for center of start bit
         #80;
 
-        // Sample eight data bits
-        for (i = 0; i < 8; i = i + 1) begin
+        // Sample 8 data bits
+        for (j = 0; j < 8; j = j + 1) begin
             #160;
-            received[i] = tx;
+            data[j] = tx;
         end
 
-        // Sample stop bit
+        // Wait for stop bit
         #160;
-
-        $display("Expected data : 53");
-        $display("Received data : %h", received);
-        $display("Stop bit      : %b", tx);
-
-        if (received == 8'h53 && tx == 1)
-            $display("FINAL TEST PASSED!");
-        else
-            $display("FINAL TEST FAILED!");
-
-        #100;
-        $finish;
-
     end
+endtask
+initial begin
+
+    $dumpfile("simulation/tb_uart_fifo_controller.vcd");
+    $dumpvars(0, tb_uart_fifo_controller);
+
+    clk = 0;
+    rst = 1;
+    rx = 1;
+    received = 0;
+    received2 = 0;
+    received3 = 0;
+
+    #40;
+    rst = 0;
+
+    $display("================================");
+    $display("MULTIPLE BYTE UART FIFO TEST");
+    $display("================================");
+
+    // Send first byte
+    send_byte(8'h53);
+
+    // Receive first byte
+    receive_byte(received);
+
+    // Send second byte
+    send_byte(8'hA5);
+
+    // Receive second byte
+    receive_byte(received2);
+
+    // Send third byte
+    send_byte(8'h3C);
+
+    // Receive third byte
+    receive_byte(received3);
+
+    $display("Expected: 53 A5 3C");
+    $display("Received: %h %h %h", received, received2, received3);
+
+    if (received == 8'h53 &&
+        received2 == 8'hA5 &&
+        received3 == 8'h3C)
+        $display("MULTIPLE BYTE TEST PASSED!");
+    else
+        $display("MULTIPLE BYTE TEST FAILED!");
+
+    #100;
+    $finish;
+
+end
 
 endmodule
