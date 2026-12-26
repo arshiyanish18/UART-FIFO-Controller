@@ -48,6 +48,28 @@ module tb_fifo;
         // Reset FIFO
         #10;
         rst = 0;
+        // Test FIFO empty condition
+#1;
+
+if (empty == 1)
+    $display("PASS: FIFO is initially EMPTY");
+else
+    $display("FAIL: FIFO should be EMPTY");
+
+// Attempt to read while FIFO is empty
+@(negedge clk);
+rd_en = 1;
+
+@(posedge clk);
+#1;
+
+if (empty == 1)
+    $display("PASS: FIFO remains EMPTY after invalid read");
+else
+    $display("FAIL: FIFO empty condition error");
+
+@(negedge clk);
+rd_en = 0;
 
         // Write 12 bytes
         @(negedge clk);
@@ -92,10 +114,43 @@ module tb_fifo;
         end
 
         @(negedge clk);
-        rd_en = 0;
+rd_en = 0;
 
-        #10;
-        $finish;
+// Test FIFO FULL condition
+@(negedge clk);
+wr_en = 1;
+
+for (integer i = 0; i < 16; i = i + 1) begin
+    din = i;
+    @(negedge clk);
+end
+
+wr_en = 0;
+#1;
+
+if (full == 1)
+    $display("PASS: FIFO is FULL");
+else
+    $display("FAIL: FIFO should be FULL");
+
+// Attempt write while FIFO is full
+@(negedge clk);
+wr_en = 1;
+din = 8'hFF;
+
+@(posedge clk);
+#1;
+
+if (full == 1)
+    $display("PASS: FIFO rejects write when FULL");
+else
+    $display("FAIL: FIFO full condition error");
+
+@(negedge clk);
+wr_en = 0;
+
+#10;
+$finish;
 
     end
 
